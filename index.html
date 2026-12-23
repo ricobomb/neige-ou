@@ -285,7 +285,7 @@ async function scan(c, name) {
   try { localStorage.setItem(LS, JSON.stringify({c, name})); } catch (e) {}
   map.fitBounds(L.latLng(c).toBounds(km * 2000));
   if (ring) ring.remove();
-  ring = L.circle(c, {radius: km * 1000, color: '#0b3a6e', weight: 2, fill: false, dashArray: '6 6'}).addTo(map);
+  ring = L.circle(c, {radius: km * 1000, color: '#ff4f2e', weight: 3, fill: false, dashArray: '6 6'}).addTo(map);
   if (pin) pin.remove();
   pin = L.circleMarker(c, {radius: 9, color: '#fff', weight: 3, fillColor: '#ff4f2e', fillOpacity: 1}).addTo(map).bindTooltip(name || 'Point de départ');
   dots.clearLayers();
