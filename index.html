@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neige où ?</title>
-<meta name="claude:search" content="Carte de l'enneigement autour d'un point : géolocalisation ou adresse, analyse de la hauteur de neige dans un rayon de 100 km, puis température et météo sur deux jours pour le lieu choisi, à la date choisie dans un calendrier. Carte interactive avec points colorés selon la neige au sol et prévisions heure par heure.">
+<meta name="claude:search" content="Carte de l'enneigement autour d'un point : géolocalisation ou adresse, analyse de la hauteur de neige dans un rayon de 50 km par défaut (jusqu'à 150 km), puis température et météo sur deux jours pour le lieu choisi, à la date choisie dans un calendrier. Carte interactive avec points colorés selon la neige au sol et prévisions heure par heure.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -73,8 +73,8 @@ footer a{color:inherit}
   <form id="f" autocomplete="off">
     <input id="q" type="search" placeholder="Adresse, ville, station…" aria-label="Rechercher une adresse">
     <select id="r" aria-label="Rayon">
-      <option value="50">50 km</option>
-      <option value="100" selected>100 km</option>
+      <option value="50" selected>50 km</option>
+      <option value="100">100 km</option>
       <option value="150">150 km</option>
     </select>
     <input id="d" type="date" aria-label="Date" title="Date d'analyse">
