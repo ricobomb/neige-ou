@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neige où ?</title>
+<meta name="claude:search" content="Carte de l'enneigement autour d'un point : géolocalisation ou adresse, analyse de la hauteur de neige dans un rayon de 100 km, puis température et météo sur deux jours pour le lieu choisi, à la date choisie dans un calendrier. Carte interactive avec points colorés selon la neige au sol et prévisions heure par heure.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07182b);--ink:light-dark(#0b1d33,#eef5ff);--soft:light-dark(#4a5d75,#a9bdd6);--ice:light-dark(#dff0ff,#0f2a47);--deep:#0b3a6e;--acc:#ff4f2e;--line:light-dark(#d5e3f2,#1f3d60)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--deep);color:#fff;padding:18px max(4vw,16px) 16px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;font-weight:800}
+form{display:flex;flex-wrap:wrap;gap:8px;position:relative;max-width:1240px}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:0}
+input[type=date]{flex:0 1 170px;padding:0 10px}
+input{flex:1 1 260px;padding:0 14px;background:#fff;color:#0b1d33}
+select{padding:0 10px;background:#fff;color:#0b1d33}
+button{padding:0 16px;cursor:pointer;background:#fff;color:var(--deep);font-weight:600}
+button.p{background:var(--acc);color:#fff}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#sug{position:absolute;top:48px;left:0;right:0;max-width:640px;background:#fff;color:#0b1d33;border-radius:10px;box-shadow:0 8px 24px #0005;z-index:1000;list-style:none;margin:0;padding:4px 0}
+#sug:empty{display:none}
+#sug li{padding:10px 14px;cursor:pointer}
+#sug li:hover,#sug li.on{background:#dff0ff}
+#sug small{color:#4a5d75}
+#status{margin:10px 0 0;font-size:14px;color:#cfe3ff;min-height:21px}
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);max-width:1400px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#map{height:clamp(340px,62vh,720px);background:var(--ice)}
+#side{padding:20px max(3vw,16px)}
+.big{font-size:clamp(26px,3.4vw,38px);line-height:1.1;font-weight:800;margin:0 0 6px}
+.big b{color:var(--acc)}
+.sub{color:var(--soft);margin:0 0 16px}
+h2{font-size:20px;margin:24px 0 10px}
+ol{list-style:none;padding:0;margin:0}
+ol li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+ol li:hover{background:var(--ice)}
+ol .cm{font-weight:800;font-size:20px;text-align:end}
+ol .bar{grid-column:1/-1;height:6px;background:var(--ice);border-radius:3px;overflow:hidden}
+ol .bar i{display:block;height:100%;background:#2f7fd6}
+.muted{color:var(--soft);font-size:14px}
+.scale{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--soft);margin:10px 0 0}
+.scale span{display:inline-flex;align-items:center;gap:5px}
+.scale i{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #0003}
+#detail{background:var(--ice);padding:24px max(4vw,16px) 32px}
+#detail>div{max-width:1240px;margin:0 auto}
+.now{display:flex;flex-wrap:wrap;gap:12px 36px;align-items:flex-end;margin:6px 0 18px}
+.now .v{font-size:clamp(40px,6vw,60px);font-weight:800;line-height:1}
+.now .l{font-size:14px;color:var(--soft)}
+.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.day{background:var(--bg);border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 12px;align-items:center}
+.day svg{grid-row:span 3}
+.day b{font-size:18px}
+.strip{display:flex;overflow-x:auto;gap:6px;padding:14px 0 6px;scroll-snap-type:x proximity}
+.h{flex:none;width:68px;background:var(--bg);border-radius:12px;padding:8px 4px;text-align:center;font-size:13px;scroll-snap-align:start}
+.h .t{font-size:17px;font-weight:600}
+.h .s{color:#2f7fd6;font-weight:600;min-height:20px}
+footer{padding:20px max(4vw,16px) 32px;font-size:14px;color:var(--soft);max-width:1240px;margin:0 auto}
+footer a{color:inherit}
+.leaflet-popup-content{font:14px/1.4 "Schibsted Grotesk",system-ui,sans-serif}
+.leaflet-container{font:inherit}
+</style>
+</head>
+<body>
+<header>
+  <h1>Neige où ?</h1>
+  <form id="f" autocomplete="off">
+    <input id="q" type="search" placeholder="Adresse, ville, station…" aria-label="Rechercher une adresse">
+    <select id="r" aria-label="Rayon">
+      <option value="50">50 km</option>
+      <option value="100" selected>100 km</option>
+      <option value="150">150 km</option>
+    </select>
+    <input id="d" type="date" aria-label="Date" title="Date d'analyse">
+    <button type="submit" class="p" id="go">Chercher</button>
+    <button type="button" id="me">Ma position</button>
+    <ul id="sug" role="listbox"></ul>
+  </form>
+  <p id="status">Localisation en cours…</p>
+</header>
+
+<main>
+  <div id="map"></div>
+  <section id="side">
+    <p class="big" id="headline">Recherche de la neige…</p>
+    <p class="sub" id="subline">Cliquez sur la carte pour la météo d'un point précis.</p>
+    <div class="scale" id="scale"></div>
+    <h2>Les points les plus enneigés</h2>
+    <ol id="top"><li class="muted">En attente des données…</li></ol>
+  </section>
+</main>
+
+<section id="detail">
+  <div>
+    <h2 id="dname" style="margin-top:0">Météo du lieu choisi</h2>
+    <div class="now" id="now"></div>
+    <div class="days" id="days"></div>
+    <div class="strip" id="strip"></div>
+  </div>
+</section>
+
+<footer>
+  Données : prévisions et hauteur de neige modélisée <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) ; adresses <a href="https://geoservices.ign.fr/documentation/services/services-geoplateforme/geocodage" target="_blank" rel="noopener">IGN Géoplateforme</a>, hors France <a href="https://open-meteo.com/en/docs/geocoding-api" target="_blank" rel="noopener">Open-Meteo Geocoding</a> ; position approximative <a href="https://www.geojs.io/" target="_blank" rel="noopener">GeoJS</a> si le GPS est refusé ; fond de carte © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>, relief <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a>.
+  La hauteur de neige est une estimation de modèle météo sur une grille de quelques km, pas une mesure de station : elle peut sous-estimer les sommets et les stations de ski.
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const OM = 'https://api.open-meteo.com/v1/forecast';
+const STEP = 12; // km entre deux points de la grille
+const LS = 'neigeou.last';
+
+// ---------- carte ----------
+const map = L.map('map', {zoomControl: true}).setView([45.5, 6], 8);
+const plan = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap, © CARTO'});
+const relief = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 17, attribution: '© OpenStreetMap, SRTM, © OpenTopoMap'});
+relief.addTo(map);
+L.control.layers({'Relief': relief, 'Plan': plan}).addTo(map);
+const dots = L.layerGroup().addTo(map);
+let ring = null, pin = null, pick = null;
+
+// ---------- échelle de couleurs ----------
+const SC = [[0,'#c9d3de','pas de neige'],[1,'#bfe3ff','1–5 cm'],[5,'#6fb8f5','5–20 cm'],[20,'#2f7fd6','20–50 cm'],[50,'#1f4fb0','50–100 cm'],[100,'#5b2a9e','> 1 m']];
+const col = cm => cm < 1 ? SC[0][1] : SC.filter(s => cm >= s[0]).pop()[1];
+$('scale').innerHTML = SC.map(s => `<span><i style="background:${s[1]}"></i>${s[2]}</span>`).join('');
+
+// ---------- météo (codes WMO) ----------
+const WMO = {0:['Ciel dégagé','sun'],1:['Plutôt dégagé','sun'],2:['Partiellement nuageux','part'],3:['Couvert','cloud'],45:['Brouillard','fog'],48:['Brouillard givrant','fog'],51:['Bruine faible','rain'],53:['Bruine','rain'],55:['Bruine forte','rain'],56:['Bruine verglaçante','rain'],57:['Bruine verglaçante','rain'],61:['Pluie faible','rain'],63:['Pluie','rain'],65:['Pluie forte','rain'],66:['Pluie verglaçante','rain'],67:['Pluie verglaçante','rain'],71:['Neige faible','snow'],73:['Neige','snow'],75:['Neige forte','snow'],77:['Grains de neige','snow'],80:['Averses','rain'],81:['Averses','rain'],82:['Fortes averses','rain'],85:['Averses de neige','snow'],86:['Fortes averses de neige','snow'],95:['Orage','storm'],96:['Orage, grêle','storm'],99:['Orage, grêle','storm']};
+const wl = c => (WMO[c] || ['—','cloud'])[0];
+const ICON = {
+  sun: '<circle cx="24" cy="24" r="10" fill="#ffb81c"/>',
+  part: '<circle cx="18" cy="18" r="8" fill="#ffb81c"/><path d="M14 36h22a7 7 0 0 0-2-13.7A9 9 0 0 0 17 25a6 6 0 0 0-3 11z" fill="#c4d2e2"/>',
+  cloud: '<path d="M11 36h26a8 8 0 0 0-2-15.7A10 10 0 0 0 15 22a7 7 0 0 0-4 14z" fill="#9fb2c8"/>',
+  fog: '<path d="M8 18h32M12 25h28M8 32h30" stroke="#9fb2c8" stroke-width="4" stroke-linecap="round"/>',
+  rain: '<path d="M11 28h26a8 8 0 0 0-2-15.7A10 10 0 0 0 15 14a7 7 0 0 0-4 14z" fill="#8ea3bb"/><path d="M16 33l-2 7M25 33l-2 7M34 33l-2 7" stroke="#2f7fd6" stroke-width="3" stroke-linecap="round"/>',
+  snow: '<path d="M11 28h26a8 8 0 0 0-2-15.7A10 10 0 0 0 15 14a7 7 0 0 0-4 14z" fill="#8ea3bb"/><g fill="#2f7fd6"><circle cx="15" cy="36" r="2.6"/><circle cx="24" cy="40" r="2.6"/><circle cx="33" cy="36" r="2.6"/></g>',
+  storm: '<path d="M11 28h26a8 8 0 0 0-2-15.7A10 10 0 0 0 15 14a7 7 0 0 0-4 14z" fill="#6c7f96"/><path d="M25 28l-6 9h6l-3 8 9-11h-6l3-6z" fill="#ffb81c"/>'
+};
+const icon = (c, s = 44) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">${ICON[(WMO[c] || [0,'cloud'])[1]]}</svg>`;
+
+// ---------- outils ----------
+const R = 6371;
+const rad = d => d * Math.PI / 180;
+function dist(a, b) {
+  const dl = rad(b[0] - a[0]), dn = rad(b[1] - a[1]);
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dn / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function dir(a, b) {
+  const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+  const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+  const deg = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  return ['au nord','au nord-est','à l\'est','au sud-est','au sud','au sud-ouest','à l\'ouest','au nord-ouest'][Math.round(deg / 45) % 8];
+}
+function grid(c, km) {
+  const pts = [[c[0], c[1]]];
+  const dLat = STEP / 111.32;
+  for (let i = -Math.ceil(km / STEP); i <= Math.ceil(km / STEP); i++) {
+    const lat = c[0] + i * dLat;
+    const dLon = STEP / (111.32 * Math.cos(rad(lat)));
+    const n = Math.ceil(km / (111.32 * Math.cos(rad(lat))) / dLon) + 1;
+    for (let j = -n; j <= n; j++) {
+      const p = [lat, c[1] + j * dLon];
+      if ((i || j) && dist(c, p) <= km) pts.push(p);
+    }
+  }
+  return pts;
+}
+const fmt = (n, d = 0) => n == null || isNaN(n) ? '—' : n.toLocaleString('fr-FR', {maximumFractionDigits: d, minimumFractionDigits: d});
+const hourIdx = (times, ref) => { let k = 0; times.forEach((t, i) => { if (t <= ref) k = i; }); return k; };
+// ---------- date choisie ----------
+const ymd = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)); };
+const TODAY = ymd(new Date());
+// Open-Meteo Forecast : jusqu'à 92 jours passés et 16 jours de prévision ; on garde 2 jours complets dans la fenêtre
+$('d').value = TODAY; $('d').min = addDays(TODAY, -90); $('d').max = addDays(TODAY, 13);
+function period() {
+  let v = $('d').value;
+  if (!v || v < $('d').min || v > $('d').max) { v = TODAY; $('d').value = v; }
+  const [y, m, d] = v.split('-').map(Number);
+  const isToday = v === TODAY;
+  return {sd: v, ed: addDays(v, 2), isToday,
+    ref: isToday ? Date.now() / 1000 : new Date(y, m - 1, d, 12).getTime() / 1000,
+    start: isToday ? Date.now() / 1000 : new Date(y, m - 1, d).getTime() / 1000,
+    label: isToday ? 'maintenant' : new Date(y, m - 1, d).toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'}) + ' à 12h'};
+}
+const setStatus = t => { $('status').textContent = t; };
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+// ---------- analyse de la zone ----------
+let run = 0, center = null, centerName = '';
+async function scan(c, name) {
+  const me = ++run;
+  center = c; centerName = name;
+  const km = +$('r').value;
+  try { localStorage.setItem(LS, JSON.stringify({c, name})); } catch (e) {}
+  map.fitBounds(L.latLng(c).toBounds(km * 2000));
+  if (ring) ring.remove();
+  ring = L.circle(c, {radius: km * 1000, color: '#0b3a6e', weight: 2, fill: false, dashArray: '6 6'}).addTo(map);
+  if (pin) pin.remove();
+  pin = L.circleMarker(c, {radius: 9, color: '#fff', weight: 3, fillColor: '#ff4f2e', fillOpacity: 1}).addTo(map).bindTooltip(name || 'Point de départ');
+  dots.clearLayers();
+  $('headline').textContent = 'Recherche de la neige…';
+  $('top').innerHTML = '<li class="muted">Chargement…</li>';
+  detail(c, name);
+
+  const P = period();
+  const pts = grid(c, km);
+  const out = [];
+  const B = 100;
+  for (let i = 0; i < pts.length; i += B) {
+    if (me !== run) return;
+    setStatus(`Analyse de la zone : ${Math.min(i, pts.length)} / ${pts.length} points…`);
+    const part = pts.slice(i, i + B);
+    const url = `${OM}?latitude=${part.map(p => p[0].toFixed(3)).join(',')}&longitude=${part.map(p => p[1].toFixed(3)).join(',')}`
+      + `&hourly=snow_depth,temperature_2m,weather_code&daily=snowfall_sum&start_date=${P.sd}&end_date=${addDays(P.sd, 1)}&timezone=auto&timeformat=unixtime`;
+    try {
+      let js = await getJSON(url);
+      if (!Array.isArray(js)) js = [js];
+      js.forEach((d, k) => {
+        const h = d.hourly || {}, idx = hourIdx(h.time || [], P.ref);
+        const sd = h.snow_depth ? h.snow_depth[idx] : null;
+        out.push({p: part[k], cm: sd == null ? null : sd * 100, alt: d.elevation, t: h.temperature_2m?.[idx], w: h.weather_code?.[idx],
+          fall: (d.daily?.snowfall_sum || []).reduce((a, b) => a + (b || 0), 0)});
+      });
+    } catch (e) {
+      setStatus('Erreur Open-Meteo : ' + e.message + '. Réessayez dans un instant.');
+      return;
+    }
+  }
+  if (me !== run) return;
+  draw(out, km);
+  setStatus(`${pts.length} points analysés dans un rayon de ${km} km autour de ${name || 'votre position'} (${P.isToday ? 'aujourd\'hui' : P.label}).`);
+}
+
+function draw(out, km) {
+  dots.clearLayers();
+  for (const o of out) {
+    const cm = o.cm ?? 0, snow = cm >= 1;
+    L.circleMarker(o.p, {radius: snow ? 7 + Math.min(cm, 150) / 20 : 4, weight: snow ? 1 : 0, color: '#0b1d33', fillColor: col(cm), fillOpacity: snow ? .9 : .55})
+      .addTo(dots)
+      .bindPopup(`<b>${fmt(cm)} cm de neige</b><br>${fmt(o.alt)} m d'altitude · ${fmt(o.t, 1)} °C<br>${esc(wl(o.w))}<br>Chutes sur 2 j : ${fmt(o.fall, 1)} cm<br><span style="color:#4a5d75">${fmt(dist(center, o.p))} km ${dir(center, o.p)}</span>`)
+      .on('click', () => detail(o.p, `Point à ${fmt(dist(center, o.p))} km ${dir(center, o.p)} (${fmt(o.alt)} m)`));
+  }
+  const snowy = out.filter(o => (o.cm ?? 0) >= 1).sort((a, b) => b.cm - a.cm);
+  const coming = out.filter(o => o.fall >= 1).length;
+  const near = snowy.slice().sort((a, b) => dist(center, a.p) - dist(center, b.p))[0];
+  if (!snowy.length) {
+    $('headline').innerHTML = 'Pas de neige au sol dans un rayon de <b>' + km + ' km</b>';
+    $('subline').textContent = coming ? `Mais de la neige est prévue sur ${coming} points de la zone dans les 2 jours.` : 'Aucune chute de neige prévue sur la zone dans les 2 jours.';
+    $('top').innerHTML = '<li class="muted">Rien à signaler. Essayez un rayon plus grand ou une zone de montagne.</li>';
+    return;
+  }
+  const best = snowy[0];
+  $('headline').innerHTML = `Jusqu'à <b>${fmt(best.cm)} cm</b> de neige, à ${fmt(dist(center, best.p))} km`;
+  $('subline').textContent = `${snowy.length} points enneigés sur ${out.length}. Neige la plus proche à ${fmt(dist(center, near.p))} km ${dir(center, near.p)} (${fmt(near.cm)} cm).`
+    + (coming ? ` Chutes prévues sur ${coming} points d'ici 2 jours.` : '');
+  const top = snowy.slice(0, 8), max = best.cm;
+  $('top').innerHTML = top.map((o, i) => `<li data-i="${i}"><span><b id="nm${i}">${fmt(dist(center, o.p))} km ${dir(center, o.p)}</b><br><span class="muted">${fmt(o.alt)} m · ${fmt(o.t, 1)} °C · ${esc(wl(o.w))}</span></span><span class="cm">${fmt(o.cm)} cm</span><span class="bar"><i style="width:${Math.max(3, o.cm / max * 100)}%"></i></span></li>`).join('');
+  $('top').querySelectorAll('li').forEach(li => li.onclick = () => {
+    const o = top[+li.dataset.i];
+    map.setView(o.p, 11);
+    detail(o.p, li.querySelector('b').textContent + ` (${fmt(o.alt)} m)`);
+  });
+  // noms de communes pour le top (France uniquement, silencieux sinon)
+  top.forEach(async (o, i) => {
+    try {
+      const js = await getJSON(`https://data.geopf.fr/geocodage/reverse?lon=${o.p[1]}&lat=${o.p[0]}&index=address&limit=1`);
+      const pr = js.features?.[0]?.properties;
+      if (pr?.city && dist(o.p, [js.features[0].geometry.coordinates[1], js.features[0].geometry.coordinates[0]]) < 8) {
+        const el = $('nm' + i);
+        if (el) el.textContent = `Vers ${pr.city} · ${fmt(dist(center, o.p))} km ${dir(center, o.p)}`;
+      }
+    } catch (e) {}
+  });
+}
+
+// ---------- détail d'un point : neige, température, météo 2 jours ----------
+let dRun = 0;
+async function detail(p, name) {
+  const me = ++dRun;
+  if (pick) pick.remove();
+  if (center && dist(center, p) > .5) pick = L.circleMarker(p, {radius: 8, color: '#ff4f2e', weight: 3, fill: false}).addTo(map);
+  $('dname').textContent = 'Météo : ' + (name || `${p[0].toFixed(3)}, ${p[1].toFixed(3)}`);
+  $('now').innerHTML = '<span class="muted">Chargement…</span>';
+  const P = period();
+  const url = `${OM}?latitude=${p[0].toFixed(4)}&longitude=${p[1].toFixed(4)}`
+    + '&hourly=temperature_2m,apparent_temperature,wind_speed_10m,weather_code,snowfall,snow_depth,precipitation_probability,freezing_level_height'
+    + '&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,precipitation_sum,precipitation_probability_max'
+    + `&start_date=${P.sd}&end_date=${P.ed}&timezone=auto&timeformat=unixtime`;
+  let d;
+  try { d = await getJSON(url); } catch (e) { if (me === dRun) $('now').textContent = 'Météo indisponible (' + e.message + ').'; return; }
+  if (me !== dRun) return;
+  const h = d.hourly, i0 = hourIdx(h.time, P.ref), s0 = hourIdx(h.time, P.start);
+  const c = {weather_code: h.weather_code[i0], temperature_2m: h.temperature_2m[i0], apparent_temperature: h.apparent_temperature[i0], wind_speed_10m: h.wind_speed_10m[i0]};
+  const sd = h.snow_depth[i0] * 100;
+  const iso = h.freezing_level_height?.[i0];
+  $('now').innerHTML = `
+    <div>${icon(c.weather_code, 64)}<div class="l">${esc(wl(c.weather_code))} · ${esc(P.label)}</div></div>
+    <div><div class="v">${fmt(c.temperature_2m, 1)}°</div><div class="l">ressenti ${fmt(c.apparent_temperature, 0)}° · vent ${fmt(c.wind_speed_10m)} km/h</div></div>
+    <div><div class="v" style="color:#2f7fd6">${fmt(sd)} cm</div><div class="l">neige au sol (modèle)</div></div>
+    <div><div class="v" style="font-size:clamp(28px,4vw,40px)">${fmt(d.elevation)} m</div><div class="l">altitude · iso 0 °C ${iso == null ? '—' : fmt(iso) + ' m'}</div></div>`;
+  const dd = d.daily, rel = {[TODAY]: 'Aujourd\'hui', [addDays(TODAY, 1)]: 'Demain', [addDays(TODAY, -1)]: 'Hier'};
+  const names = [0, 1].map(k => { const v = addDays(P.sd, k), [y, m, j] = v.split('-').map(Number); return rel[v] || new Date(y, m - 1, j).toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'}); });
+  $('days').innerHTML = [0, 1].map(k => `<div class="day">${icon(dd.weather_code[k], 52)}
+    <b>${names[k]} · ${esc(wl(dd.weather_code[k]))}</b>
+    <span>${fmt(dd.temperature_2m_min[k])}° / <b>${fmt(dd.temperature_2m_max[k])}°</b></span>
+    <span class="muted">Neige ${fmt(dd.snowfall_sum[k], 1)} cm · précip. ${fmt(dd.precipitation_sum[k], 1)} mm (${fmt(dd.precipitation_probability_max[k])} %)</span></div>`).join('');
+  const hrs = [];
+  for (let k = s0; k < Math.min(s0 + 48, h.time.length); k += 3) {
+    const dt = new Date(h.time[k] * 1000);
+    let sf = 0; for (let j = k; j < k + 3 && j < h.time.length; j++) sf += h.snowfall[j] || 0;
+    hrs.push(`<div class="h"><div>${dt.toLocaleDateString('fr-FR', {weekday: 'short'})} ${dt.getHours()}h</div>${icon(h.weather_code[k], 36)}<div class="t">${fmt(h.temperature_2m[k])}°</div><div class="s">${sf >= .1 ? fmt(sf, 1) + ' cm' : ''}</div><div class="muted">${fmt(h.precipitation_probability[k])} %</div></div>`);
+  }
+  $('strip').innerHTML = hrs.join('');
+}
+
+// ---------- recherche d'adresse ----------
+let sugs = [], sel = -1, tmr = 0;
+async function search(q) {
+  const res = [];
+  try {
+    const js = await getJSON(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&limit=5`);
+    for (const f of js.features || []) res.push({label: f.properties.label, ctx: f.properties.context || '', p: [f.geometry.coordinates[1], f.geometry.coordinates[0]]});
+  } catch (e) {}
+  if (res.length < 3) {
+    try {
+      const js = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=fr`);
+      for (const r of js.results || []) res.push({label: r.name, ctx: [r.admin1, r.country].filter(Boolean).join(', '), p: [r.latitude, r.longitude]});
+    } catch (e) {}
+  }
+  return res;
+}
+function showSug() {
+  $('sug').innerHTML = sugs.map((s, i) => `<li role="option" data-i="${i}" class="${i === sel ? 'on' : ''}">${esc(s.label)} <small>${esc(s.ctx)}</small></li>`).join('');
+}
+function choose(s) {
+  sugs = []; showSug();
+  $('q').value = s.label;
+  scan(s.p, s.label);
+}
+$('q').addEventListener('input', () => {
+  clearTimeout(tmr);
+  const q = $('q').value.trim();
+  if (q.length < 3) { sugs = []; showSug(); return; }
+  tmr = setTimeout(async () => { sugs = await search(q); sel = -1; showSug(); }, 300);
+});
+$('q').addEventListener('keydown', e => {
+  if (!sugs.length) return;
+  if (e.key === 'ArrowDown') { sel = (sel + 1) % sugs.length; showSug(); e.preventDefault(); }
+  if (e.key === 'ArrowUp') { sel = (sel - 1 + sugs.length) % sugs.length; showSug(); e.preventDefault(); }
+  if (e.key === 'Escape') { sugs = []; showSug(); }
+});
+$('sug').addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); choose(sugs[+li.dataset.i]); } });
+$('f').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (sugs.length) return choose(sugs[Math.max(sel, 0)]);
+  const q = $('q').value.trim();
+  if (!q) return;
+  setStatus('Recherche de l\'adresse…');
+  const r = await search(q);
+  if (r.length) choose(r[0]); else setStatus('Adresse introuvable : essayez une autre formulation.');
+});
+$('r').addEventListener('change', () => { if (center) scan(center, centerName); });
+$('d').addEventListener('change', () => { if (center) scan(center, centerName); });
+map.on('click', e => detail([e.latlng.lat, e.latlng.lng], `Point cliqué (${e.latlng.lat.toFixed(3)}, ${e.latlng.lng.toFixed(3)})`));
+
+// ---------- géolocalisation ----------
+// GPS du navigateur d'abord ; s'il est refusé (fichier local, Safari, réglages macOS), repli sur la position approximative de la connexion internet (IP)
+async function ipLocate(why) {
+  setStatus(why + ' Recherche de la position approximative via la connexion internet…');
+  try {
+    const js = await getJSON('https://get.geojs.io/v1/ip/geo.json');
+    const lat = parseFloat(js.latitude), lon = parseFloat(js.longitude);
+    if (!isFinite(lat) || !isFinite(lon)) throw new Error('réponse vide');
+    const name = (js.city ? js.city + ' (position approximative)' : 'position approximative');
+    await scan([lat, lon], name);
+    setStatus(why + ' Position approximative utilisée (via internet, précision de quelques km) : ' + (js.city || '?') + '. Tapez une adresse pour plus de précision.');
+  } catch (e) {
+    fallback(why + ' La position approximative a aussi échoué (' + e.message + ').');
+  }
+}
+function locate() {
+  if (!navigator.geolocation || !window.isSecureContext && location.protocol !== 'file:') return ipLocate('GPS du navigateur indisponible.');
+  setStatus('Localisation en cours… (acceptez la demande d\'accès à la position)');
+  const msg = {1: 'Accès à la position refusé par le navigateur ou macOS.', 2: 'Position introuvable.', 3: 'Délai de localisation dépassé.'};
+  navigator.geolocation.getCurrentPosition(
+    pos => scan([pos.coords.latitude, pos.coords.longitude], 'votre position'),
+    err => ipLocate(msg[err.code] || 'GPS indisponible.'),
+    {enableHighAccuracy: false, timeout: 10000, maximumAge: 600000});
+}
+function fallback(msg) {
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
+  if (last?.c) { setStatus(msg + ' Dernier lieu utilisé : ' + last.name + '.'); scan(last.c, last.name); }
+  else { setStatus(msg + ' Saisissez une adresse ci-dessus.'); $('headline').textContent = 'Indiquez une adresse pour commencer'; $('top').innerHTML = ''; }
+}
+$('me').addEventListener('click', locate);
+locate();
+}
+</script>
+</body>
+</html>
