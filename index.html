@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neige où ?</title>
-<meta name="claude:search" content="Carte de l'enneigement autour d'un point : géolocalisation ou adresse, analyse de la hauteur de neige dans un rayon de 50 km par défaut (jusqu'à 150 km), puis température et météo sur deux jours pour le lieu choisi, à la date choisie dans un mini calendrier. La liste des points les plus enneigés et les bulles de la carte affichent le nom de la commune. Carte interactive avec points colorés selon la neige au sol et prévisions heure par heure.">
+<meta name="claude:search" content="Carte de l'enneigement autour d'un point : géolocalisation ou adresse, analyse de la hauteur de neige dans un rayon de 50 km par défaut (ou 10 et 25 km), puis température et météo sur deux jours pour le lieu choisi, à la date choisie dans un mini calendrier. La liste des points les plus enneigés et les bulles de la carte affichent le nom de la commune. Carte interactive avec points colorés selon la neige au sol et prévisions heure par heure.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -88,9 +88,9 @@ footer a{color:inherit}
   <form id="f" autocomplete="off">
     <input id="q" type="search" placeholder="Adresse, ville, station…" aria-label="Rechercher une adresse">
     <select id="r" aria-label="Rayon">
+      <option value="10">10 km</option>
+      <option value="25">25 km</option>
       <option value="50" selected>50 km</option>
-      <option value="100">100 km</option>
-      <option value="150">150 km</option>
     </select>
     <input id="d" type="date" aria-label="Date" title="Date d'analyse (saisie manuelle possible)">
     <button type="button" id="calb" aria-label="Ouvrir le calendrier" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="7" y="13" width="4" height="4" rx="1" fill="#ff4f2e"/></svg></button>
@@ -133,7 +133,7 @@ footer a{color:inherit}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const OM = 'https://api.open-meteo.com/v1/forecast';
-const STEP = 12; // km entre deux points de la grille
+const stepFor = km => km * 0.24; // pas de la grille : ~55 points quel que soit le rayon (12 km à 50 km, 6 km à 25 km, 2,4 km à 10 km)
 const LS = 'neigeou.last';
 
 // ---------- carte ----------
@@ -180,7 +180,7 @@ function dir(a, b) {
 }
 function grid(c, km) {
   const pts = [[c[0], c[1]]];
-  const dLat = STEP / 111.32;
+  const STEP = stepFor(km), dLat = STEP / 111.32;
   for (let i = -Math.ceil(km / STEP); i <= Math.ceil(km / STEP); i++) {
     const lat = c[0] + i * dLat;
     const dLon = STEP / (111.32 * Math.cos(rad(lat)));
