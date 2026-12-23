@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Neige où ?</title>
-<meta name="claude:search" content="Carte de l'enneigement autour d'un point : géolocalisation ou adresse, analyse de la hauteur de neige dans un rayon de 50 km par défaut (jusqu'à 150 km), puis température et météo sur deux jours pour le lieu choisi, à la date choisie dans un mini calendrier. La liste des points les plus enneigés affiche le nom de la commune. Carte interactive avec points colorés selon la neige au sol et prévisions heure par heure.">
+<meta name="claude:search" content="Carte de l'enneigement autour d'un point : géolocalisation ou adresse, analyse de la hauteur de neige dans un rayon de 50 km par défaut (jusqu'à 150 km), puis température et météo sur deux jours pour le lieu choisi, à la date choisie dans un mini calendrier. La liste des points les plus enneigés et les bulles de la carte affichent le nom de la commune. Carte interactive avec points colorés selon la neige au sol et prévisions heure par heure.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -322,14 +322,25 @@ async function scan(c, name) {
   setStatus(`${pts.length} points analysés dans un rayon de ${km} km autour de ${name || 'votre position'} (${P.isToday ? 'aujourd\'hui' : P.label}).`);
 }
 
+// contenu de la popin d'un point : nom du lieu en tête
+const pop = (o, nm) => `<b style="font-size:16px">${nm ? esc(nm) : '<span style="color:#4a5d75;font-weight:400">Recherche du lieu…</span>'}</b><br><b>${fmt(o.cm ?? 0)} cm de neige</b><br>${fmt(o.alt)} m d'altitude · ${fmt(o.t, 1)} °C<br>${esc(wl(o.w))}<br>Chutes sur 2 j : ${fmt(o.fall, 1)} cm<br><span style="color:#4a5d75">${fmt(dist(center, o.p))} km ${dir(center, o.p)}</span>`;
 function draw(out, km) {
   dots.clearLayers();
   for (const o of out) {
     const cm = o.cm ?? 0, snow = cm >= 1;
     L.circleMarker(o.p, {radius: snow ? 7 + Math.min(cm, 150) / 20 : 4, weight: snow ? 1 : 0, color: '#0b1d33', fillColor: col(cm), fillOpacity: snow ? .9 : .55})
       .addTo(dots)
-      .bindPopup(`<b>${fmt(cm)} cm de neige</b><br>${fmt(o.alt)} m d'altitude · ${fmt(o.t, 1)} °C<br>${esc(wl(o.w))}<br>Chutes sur 2 j : ${fmt(o.fall, 1)} cm<br><span style="color:#4a5d75">${fmt(dist(center, o.p))} km ${dir(center, o.p)}</span>`)
-      .on('click', () => detail(o.p, `Point à ${fmt(dist(center, o.p))} km ${dir(center, o.p)} (${fmt(o.alt)} m)`));
+      .bindPopup(pop(o, null))
+      .on('popupopen', async e => {
+        const nm = await placeName(o.p);
+        e.popup.setContent(pop(o, nm || 'Lieu sans nom'));
+      })
+      .on('click', async () => {
+        const where = `${fmt(dist(center, o.p))} km ${dir(center, o.p)} (${fmt(o.alt)} m)`;
+        detail(o.p, 'Point à ' + where);
+        const nm = await placeName(o.p);
+        if (nm && $('dname').textContent === 'Météo : Point à ' + where) $('dname').textContent = `Météo : ${nm} · ${where}`;
+      });
   }
   const snowy = out.filter(o => (o.cm ?? 0) >= 1).sort((a, b) => b.cm - a.cm);
   const coming = out.filter(o => o.fall >= 1).length;
